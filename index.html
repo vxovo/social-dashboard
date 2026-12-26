@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The browser itself enforces this: the page may not contact any server. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f2; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #dededb;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --empty: #efefef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #333333;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --empty: #262626;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main, header { max-width: 1100px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.muted { color: var(--ink-2); }
+button, select, input { max-width: 100%; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--ink-2); }
+:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.primary { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.drop { background: var(--surface); border: 2px dashed var(--line); border-radius: 10px; padding: 36px; margin: 20px 0; }
+.drop.over { border-color: var(--s1); }
+nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+nav button { white-space: nowrap; flex: none; border: 0; background: none; border-radius: 0; border-bottom: 2px solid transparent; color: var(--ink-2); }
+nav button[aria-current] { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-top: 16px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.tiles > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tiles b { display: block; font-size: 26px; line-height: 1.2; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 11px; }
+.col:hover .bar { opacity: .75; }
+.legend { display: flex; gap: 16px; margin-bottom: 8px; color: var(--ink-2); font-size: 13px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.rank { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; gap: 10px; align-items: center; width: 100%; border: 0; padding: 5px 0; text-align: left; background: none; }
+.rank span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank i { display: block; height: 12px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.rank:hover i { opacity: .75; }
+.scroll { overflow-x: auto; }
+.heat { display: grid; grid-template-columns: 36px repeat(24, 1fr); gap: 2px; min-width: 400px; font-size: 11px; color: var(--ink-2); }
+.heat i { height: 20px; border-radius: 3px; }
+.heat i:hover { outline: 2px solid var(--ink); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { color: var(--ink-2); font-weight: 500; }
+td:first-child, td:nth-child(2) { white-space: nowrap; }
+details { margin-top: 10px; font-size: 13px; }
+summary { cursor: pointer; color: var(--ink-2); }
+details > div, .names { max-height: 320px; overflow: auto; }
+.link { border: 0; padding: 0; background: none; color: var(--s1); text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
+.names { margin: 0; padding: 0; list-style: none; }
+.names li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.media { display: inline-block; min-width: 60px; min-height: 40px; margin: 6px 6px 0 0; vertical-align: top; color: var(--ink-2); font-size: 13px; }
+.media img, .media video { display: block; max-width: 100%; max-height: 220px; border-radius: 6px; }
+.media audio { width: 260px; max-width: 100%; }
+.zoom { border: 0; padding: 0; background: none; cursor: zoom-in; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-top: 12px; }
+.grid figure { margin: 0; min-width: 0; }
+.grid .media { display: block; min-height: 120px; margin: 0; }
+.grid img, .grid video { width: 100%; height: 170px; object-fit: cover; }
+.grid audio { width: 100%; }
+figcaption { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+dialog { border: 0; padding: 0; background: none; max-width: 96vw; max-height: 96vh; }
+dialog::backdrop { background: rgb(0 0 0 / .8); }
+dialog img { display: block; max-width: 96vw; max-height: 96vh; cursor: zoom-out; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--page); padding: 6px 10px; border-radius: 6px; font-size: 13px; white-space: pre-line; z-index: 9; max-width: 260px; }
+</style>
+</head>
+<body>
+<header class="row">
+  <h1>Social Dashboard</h1>
+  <span class="muted">Works offline, only in this tab. Nothing is uploaded or saved. Close the tab and it is gone.</span>
+</header>
+<main>
+  <p id="status" role="status"></p>
+  <section id="start">
+    <div class="drop" id="drop">
+      <h2>Open your data exports</h2>
+      <p>Drop the .zip files here, or choose them. Instagram, Snapchat, TikTok and Facebook are recognised automatically, and you can open several at once. If one app gave you several zips, select them all. Single files from an export work too.</p>
+      <div class="row">
+        <button class="primary" id="pickZip">Choose zip or files</button>
+        <button id="pickDir">Choose unzipped folder</button>
+      </div>
+      <p class="muted" style="margin-top:12px">With a folder, your browser may ask to “upload” the files. That is its standard wording; they are only read by this page.</p>
+      <input type="file" id="zip" accept=".zip,.html,.json,.txt" multiple hidden>
+      <input type="file" id="dir" webkitdirectory hidden>
+    </div>
+    <h2>How to get an export</h2>
+    <p><b>Instagram and Facebook:</b> Settings, Accounts Center, Your information and permissions, Export your information. Choose <b>All time</b>, and <b>JSON</b> if offered.</p>
+    <p><b>Snapchat:</b> Settings, My Data. Turn on <b>Export JSON files</b> and include chat media if you want photos.</p>
+    <p><b>TikTok:</b> Settings and privacy, Account, Download your data. Choose <b>JSON</b>.</p>
+  </section>
+  <section id="app" hidden>
+    <nav id="nav" aria-label="Views"></nav>
+    <div id="view"></div>
+  </section>
+</main>
+<div id="tip" hidden></div>
+<dialog id="big" aria-label="Full-size photo"></dialog>
+
+<script id="core">
+'use strict';
+// Reading the export. No page access in this block, so test.js can run it in Node.
+
+// Instagram writes UTF-8 bytes as if they were Latin-1, which garbles emoji and accents.
+function fixText(s) {
+  if (!/[\x80-\xff]/.test(s) || /[^\x00-\xff]/.test(s)) return s;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(s, c => c.charCodeAt(0)));
+  } catch { return s; }
+}
+
+// Yields { path, size, text(), blob() } for each file in a zip, reading only the parts it needs.
+async function* readZip(blob) {
+  const view = async (from, to) => new DataView(await blob.slice(from, to).arrayBuffer());
+  const u64 = (v, o) => Number(v.getBigUint64(o, true));
+  const tailStart = Math.max(0, blob.size - 65557 - 20);
+  const tail = await view(tailStart, blob.size);
+  let e = tail.byteLength - 22;
+  while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a complete zip file');
+  let count = tail.getUint16(e + 10, true), size = tail.getUint32(e + 12, true), start = tail.getUint32(e + 16, true);
+  if (e >= 20 && tail.getUint32(e - 20, true) === 0x07064b50) { // zip64, used by exports over 4 GB
+    const at = u64(tail, e - 12), z = await view(at, at + 56);
+    count = u64(z, 32); size = u64(z, 40); start = u64(z, 48);
+  }
+  const dir = await view(start, start + size);
+  for (let i = 0, p = 0; i < count; i++) {
+    const method = dir.getUint16(p + 10, true);
+    let packed = dir.getUint32(p + 20, true), offset = dir.getUint32(p + 42, true);
+    let full = dir.getUint32(p + 24, true);
+    const nameLen = dir.getUint16(p + 28, true), extraLen = dir.getUint16(p + 30, true);
+    const path = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, nameLen));
+    for (let x = p + 46 + nameLen, end = x + extraLen; x + 4 <= end; x += 4 + dir.getUint16(x + 2, true)) {
+      if (dir.getUint16(x, true) !== 1) continue;
+      let q = x + 4;
+      if (full === 0xffffffff) { full = u64(dir, q); q += 8; }
+      if (packed === 0xffffffff) { packed = u64(dir, q); q += 8; }
+      if (offset === 0xffffffff) offset = u64(dir, q);
+    }
+    p += 46 + nameLen + extraLen + dir.getUint16(p + 32, true);
+    const blobOf = async () => {
+      const h = await view(offset, offset + 30);
+      const from = offset + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+      const data = blob.slice(from, from + packed);
+      if (method === 0) return data;
+      if (method !== 8) throw new Error('unsupported zip compression');
+      return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    };
+    yield { path, size: full, blob: blobOf, text: async () => (await blobOf()).text() };
+  }
+}
+
+const NAMES = [
+  [/^followers(_\d+)?$/, 'Followers'], [/^following(_\d+)?$/, 'Following'],
+  [/^liked_posts(_\d+)?$/, 'Likes'], [/^liked_comments(_\d+)?$/, 'Comment likes'],
+  [/^(post|reels)_comments(_\d+)?$/, 'Comments'], [/^posts(_\d+)?$/, 'Posts'],
+  [/^stories(_\d+)?$/, 'Stories'], [/^reels(_\d+)?$/, 'Reels'], [/^saved_posts(_\d+)?$/, 'Saved posts'],
+  [/^story_likes(_\d+)?$/, 'Story likes'],
+  // Facebook
+  [/^your_posts_.*$/, 'Posts'], [/^comments$/, 'Comments'], [/^likes_and_reactions(_\d+)?$/, 'Likes'], [/^your_friends$/, 'Friends'],
+];
+const PUBLISHED = ['Posts', 'Stories', 'Reels'];
+const MINE = [...PUBLISHED, 'Likes', 'Comment likes', 'Comments', 'Saved posts', 'Story likes', 'Shares', 'Searches', 'Memories'];
+
+function category(path) {
+  const base = path.split('/').pop().replace(/\.(json|html)$/i, '');
+  const known = NAMES.find(([re]) => re.test(base));
+  if (known) return known[1];
+  const s = base.replace(/_\d+$/, '').replace(/[_-]+/g, ' ');
+  return s[0].toUpperCase() + s.slice(1);
+}
+
+const KINDS = { image: /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i, video: /\.(mp4|mov|webm|m4v)$/i, audio: /\.(mp3|m4a|aac|ogg|opus|wav)$/i };
+const kindOf = path => Object.keys(KINDS).find(k => KINDS[k].test(path));
+const isLocal = uri => typeof uri === 'string' && !/^[a-z]+:/i.test(uri);
+
+// Export pages point at media by path. Folder picks add a parent folder and HTML may add ../, so match on the ending.
+function linkMedia(records, files) {
+  const byName = new Map(), used = new Set();
+  for (const path of files.keys()) {
+    const name = path.split('/').pop();
+    byName.set(name, [...(byName.get(name) || []), path]);
+  }
+  for (const r of records) for (const m of r.media || []) {
+    let uri = m.uri;
+    try { uri = decodeURIComponent(uri); } catch { /* a literal % in the name */ }
+    const found = [m.uri, uri].map(u => u.replace(/^(\.{0,2}\/)+/, '')).flatMap(u =>
+      (byName.get(u.split('/').pop()) || []).filter(p => p === u || p.endsWith('/' + u)))[0];
+    if (found) { m.file = files.get(found); used.add(found); }
+  }
+  for (const [path, file] of files) {
+    if (used.has(path) || !kindOf(path) || !/(^|\/)(media|photos|videos|audio|chat_media|memories)\//.test(path) || /thumbnail~|overlay[~.]/.test(path)) continue;
+    records.push({ cat: 'Other media', t: appTime(path.split('/').pop().slice(0, 10)), who: '', text: path.split('/').pop(), mine: false, media: [{ uri: path, kind: kindOf(path), file }] });
+  }
+}
+
+// Seconds or milliseconds in; milliseconds out, or null if it cannot be a real date.
+function toTime(n) {
+  const ms = n > 1e11 ? n : n * 1000;
+  return ms > Date.UTC(2004, 1, 1) && ms < Date.now() + 864e5 ? ms : null;
+}
+
+const SKIP = new Set(['media_metadata', 'cross_post_source', 'backup_uri', 'fbid', 'label']);
+const WRAPPER = new Set(['string_list_data', 'string_map_data', 'media_list_data', 'label_values', 'dict', 'media', 'value', 'href', 'uri']);
+const USERNAME = /^[\w.]{1,30}$/;
+const OWNER = /^(username|media owner|author|search)$/i;
+
+// Instagram changes its layouts often, so walk each entry for dates and text instead of expecting one shape.
+function toRecord(item, cat) {
+  let t = null;
+  const pairs = [], media = [];
+  (function walk(o, name) {
+    if (typeof o === 'string') { if (o.trim()) pairs.push([name, o]); return; }
+    if (!o || typeof o !== 'object') return;
+    if (!Array.isArray(o) && typeof o.label === 'string') name = fixText(o.label);
+    for (const [k, v] of Object.entries(o)) {
+      if (SKIP.has(k) || (k === 'href' && o.value)) continue;
+      if (k === 'uri' && isLocal(v) && kindOf(v)) { media.push({ uri: v, kind: kindOf(v) }); continue; }
+      if (typeof v === 'number') { if (/timestamp/.test(k)) t ??= toTime(v); continue; }
+      walk(v, Array.isArray(o) || WRAPPER.has(k) ? name : fixText(k));
+    }
+  })(item, '');
+  let who = '';
+  if (!PUBLISHED.includes(cat)) {
+    const link = pairs.map(p => /instagram\.com\/(?:_u\/)?([\w.]+)\/?$/.exec(p[1])).find(Boolean);
+    who = pairs.find(p => OWNER.test(p[0]))?.[1] || (cat === 'Friends' && item?.name)
+      || [item?.title, item?.string_list_data?.[0]?.value, link?.[1]].find(s => s && USERNAME.test(s)) || '';
+  }
+  const text = pairs.filter(p => p[1] !== who)
+    .map(([k, v]) => /^(|title|comment|value)$/i.test(k) ? v : `${k}: ${v}`).join(' · ');
+  return { cat, t, who, text, mine: MINE.includes(cat), media };
+}
+
+function rowsOf(json) {
+  if (Array.isArray(json)) return json;
+  if (!json || typeof json !== 'object' || json.label_values) return [json];
+  const lists = Object.values(json).filter(Array.isArray);
+  return lists.length ? lists.flat() : [json];
+}
+
+function messageText(m) {
+  return m.content || [m.share?.share_text, m.share?.link].filter(Boolean).join(' ')
+    || (m.photos && 'Photo') || (m.videos && 'Video') || (m.audio_files && 'Voice message') || 'Attachment';
+}
+
+const messageMedia = m => [['photos', 'image'], ['gifs', 'image'], ['videos', 'video'], ['audio_files', 'audio']]
+  .flatMap(([key, kind]) => (m[key] || []).filter(x => isLocal(x?.uri)).map(x => ({ uri: x.uri, kind })));
+
+// Dates in HTML exports are text, e.g. "May 31, 2026 12:20 pm" or "31 May 2026, 12:20".
+// shortcut: English month names only, add other languages when someone needs one.
+function textDate(s) {
+  const m = /^(?:([a-z]{3})[a-z]*\.? (\d{1,2})|(\d{1,2}) ([a-z]{3})[a-z]*\.?),? (\d{4}),? (?:at )?(\d{1,2}):(\d\d)(?::\d\d)? ?([ap]m)?$/i.exec(s.replace(/\s+/g, ' ').trim());
+  const month = m ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf((m[1] || m[4]).toLowerCase()) / 3 : -1;
+  if (!Number.isInteger(month) || month < 0) return null;
+  const hour = m[8] ? m[6] % 12 + (/p/i.test(m[8]) ? 12 : 0) : +m[6];
+  return +new Date(+m[5], month, +(m[2] || m[3]), hour, +m[7]);
+}
+
+// Turns one page of an HTML export into the shape the JSON export uses. DOMParser never runs or loads anything in it.
+function htmlToJson(html, path) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const boxes = [...doc.querySelectorAll('._a6-g, .uiBoxWhite')].filter(b => !b.parentElement.closest('._a6-g, .uiBoxWhite'));
+  const texts = el => {
+    const out = [], w = doc.createTreeWalker(el, 4); // 4 = text nodes
+    while (w.nextNode()) if (w.currentNode.data.trim()) out.push(w.currentNode.data.trim());
+    return out;
+  };
+  // The media in one box, then taken out so its "Click for video" filler is not read as content.
+  const takeMedia = box => {
+    const found = new Map();
+    for (const [tag, key] of [['audio', 'audio_files'], ['video', 'videos'], ['img', 'photos'], ['a', '']]) {
+      for (const el of box?.querySelectorAll(tag) || []) {
+        const uri = el.getAttribute('src') || el.querySelector('source')?.getAttribute('src') || el.getAttribute('href');
+        if (!isLocal(uri) || (!key && !kindOf(uri))) continue;
+        if (!found.has(uri)) found.set(uri, key || { image: 'photos', video: 'videos', audio: 'audio_files' }[kindOf(uri)]);
+        el.remove();
+      }
+    }
+    const out = {};
+    for (const [uri, key] of found) (out[key] ||= []).push({ uri });
+    return out;
+  };
+  const head = b => b.querySelector('._a6-h')?.textContent.trim() || '';
+  if (/(^|\/)message_\d+\.html$/i.test(path)) {
+    const messages = boxes.filter(head).map(b => {
+      const body = b.querySelector('._a6-p');
+      body?.querySelectorAll('ul').forEach(u => u.remove()); // reactions
+      const media = takeMedia(body);
+      return { sender_name: head(b), timestamp_ms: textDate(b.querySelector('._a6-o')?.textContent || ''),
+        content: body ? texts(body).join(' ') : '', ...media };
+    });
+    return { title: doc.title.trim(), participants: [...new Set(messages.map(m => m.sender_name))].map(name => ({ name })), messages };
+  }
+  return boxes.map(b => {
+    const media = Object.values(takeMedia(b)).flat();
+    let title = head(b), timestamp = 0;
+    const label_values = [];
+    const add = (label, value) => {
+      const t = textDate(value);
+      if (t) timestamp ||= t; else if (value) label_values.push({ label, value });
+    };
+    if (!title) title = [...b.querySelectorAll('a')].find(a => /instagram\.com\/(_u\/)?[\w.]+\/?$/.test(a.href))?.textContent.trim() || '';
+    b.querySelector('._a6-h')?.remove();
+    for (const tr of b.querySelectorAll('tr')) {
+      if (tr.querySelector('tr')) continue;
+      const [label = '', ...value] = texts(tr);
+      if (value.length) add(label, value.join(' ')); else add('', label);
+    }
+    b.querySelectorAll('table').forEach(t => t.remove());
+    for (const t of texts(b)) add('', t);
+    return { title, timestamp, label_values, media };
+  });
+}
+
+// ---- Snapchat, TikTok and unknown apps. Their layouts change and are mostly undocumented, so match names loosely.
+
+// "2024-01-31 12:00:00 UTC", with or without the zone. Both apps write UTC.
+function appTime(s) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?(?:\.\d+)?(?: ?(?:UTC|Z))?)?$/.exec(String(s).trim());
+  return m ? toTime(Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0))) : null;
+}
+
+const APP_NAMES = [
+  [/like list|itemfavoritelist/i, 'Likes'], [/favou?rite ?video/i, 'Saved posts'], [/(watch|browsing) history/i, 'Watched videos'],
+  [/share history/i, 'Shares'], [/search(es| history|list)/i, 'Searches'], [/login history/i, 'Logins'],
+  [/commentslist|(^| > )comments?$/i, 'Comments'], [/(^| > )follower|fanslist/i, 'Followers'], [/(^| > )following/i, 'Following'],
+  [/(^| > )(posts?|videos?) > (videolist|postlist)$|(^| > )posts?$/i, 'Posts'], [/saved media/i, 'Memories'],
+];
+function appCategory(keys, path) {
+  const near = keys.slice(-2).join(' > ');
+  const known = APP_NAMES.find(([re]) => re.test(near));
+  if (known) return known[1];
+  const named = [...keys].reverse().find(k => !/(list|map)$/i.test(k)) || keys.at(-1);
+  return named ? named.replace(/[_:]+/g, ' ').trim() : category(path);
+}
+
+const PLAIN = /^(|comment|search ?term|content|text|link|title|caption|value)$/i;
+function appRecord(row, cat) {
+  let t = null, who = '';
+  const text = [];
+  (function walk(o, name) {
+    if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) walk(v, Array.isArray(o) ? name : k); return; }
+    const v = String(o ?? '').trim();
+    // Download links in these exports open the file for anyone who has them, so keep them off the screen.
+    if (!v || /^(n\/a|none)$/i.test(v) || /microseconds|download (link|url)/i.test(name)) return;
+    if (/date|created|creation|time/i.test(name) && appTime(v)) { t ??= appTime(v); return; }
+    if (!who && /^user ?name$/i.test(name)) { who = v; return; }
+    text.push(PLAIN.test(name) ? v : `${name}: ${v}`);
+  })(row, '');
+  return { cat, t, who, text: text.join(' · '), mine: MINE.includes(cat), media: [] };
+}
+
+// Calls emit(row, keys) for every entry, however deep the lists are nested.
+function eachRow(node, keys, emit) {
+  if (Array.isArray(node)) { for (const x of node) emit(x, keys); return; }
+  if (!node || typeof node !== 'object') return;
+  const plain = Object.entries(node).filter(([, v]) => v === null || typeof v !== 'object');
+  if (plain.length) emit(Object.fromEntries(plain), keys);
+  for (const [k, v] of Object.entries(node)) if (v && typeof v === 'object') eachRow(v, [...keys, k], emit);
+}
+
+// TikTok's TXT export: "Key: value" lines, a blank line between entries, and chats as "date sender: text".
+function txtToJson(text, path) {
+  const name = path.split('/').pop().replace(/\.txt$/i, ''), rows = [], chats = {};
+  let chat = null, row = null;
+  for (const line of text.split(/\r?\n/)) {
+    const head = /chat history with (.+?)[:\s]*$/i.exec(line);
+    if (head) { chat = chats['Chat History with ' + head[1]] = []; continue; }
+    if (chat) {
+      const m = /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?: UTC)? ([^:]+): ?(.*)$/.exec(line);
+      if (m) chat.push({ Date: m[1], From: m[2], Content: m[3] });
+      else if (line.trim() && chat.length) chat.at(-1).Content += '\n' + line;
+      continue;
+    }
+    const m = /^([^:]{1,60}): ?(.*)$/.exec(line);
+    if (!line.trim()) row = null;
+    else if (m) { if (!row) rows.push(row = {}); row[m[1].trim()] = m[2]; }
+  }
+  return Object.keys(chats).length ? { ChatHistory: chats } : { [name]: rows };
+}
+
+// chat(id, title) returns the thread to push messages to. Returns the owner's username if this file names it.
+function readApp(app, json, path, records, chat) {
+  const base = path.split('/').pop();
+  let me = null;
+  if (app === 'Snapchat' && /^(chat|snap)_history/i.test(base)) {
+    for (const [key, list] of Object.entries(json)) for (const m of Array.isArray(list) ? list : []) {
+      const old = /^(Received|Sent) /.exec(key); // before about 2023: one list per direction instead of per person
+      const mine = old ? old[1] === 'Sent' : m.IsSender ?? m.isSender;
+      const peer = old ? m.From || m.To || 'Unknown' : key, title = m['Conversation Title'] || peer;
+      const type = String(m['Media Type'] || '').toLowerCase();
+      if (/^snap/i.test(base)) {
+        records.push({ cat: 'Snaps', t: appTime(m.Created), who: title, text: `${mine ? 'Sent' : 'Received'} ${type || 'snap'}`, mine: !!mine, media: [] });
+        continue;
+      }
+      if (mine && m.From) me = m.From;
+      const th = chat(peer, title), sender = mine ? 'You' : m.From || peer;
+      th.people.push(sender);
+      th.messages.push({ sender_name: sender, mine, timestamp_ms: appTime(m.Created), ids: String(m['Media IDs'] || '').split(/[|,\s]+/).filter(Boolean),
+        content: m.Content || m.Text || (type === 'media' ? 'Photo or video' : type && type !== 'text' ? type[0].toUpperCase() + type.slice(1) : 'Text not saved') });
+    }
+    return me;
+  }
+  eachRow(json, [], (row, keys) => {
+    const title = /^chat history with (.+?):*$/i.exec(keys.at(-1) || '')?.[1];
+    if (app === 'TikTok' && title) {
+      const th = chat(title, title);
+      th.people.push(row.From || 'Unknown');
+      th.messages.push({ sender_name: row.From, timestamp_ms: appTime(row.Date), content: row.Content });
+      return;
+    }
+    if (/profile|basic info/i.test(keys.join(' '))) me ||= Object.entries(row || {}).find(([k]) => /^user ?name$/i.test(k))?.[1] || null;
+    const r = appRecord(row, appCategory(keys, path));
+    if (r.t || r.who || r.text) records.push(r);
+  });
+  return me;
+}
+
+// ---- Which app a file came from
+
+const META = ['Instagram', 'Facebook'];
+// Group 1 is the folder the export starts in.
+const SIGNS = [
+  ['Snapchat', /^(.*?\/)?(?:(?:json|html)\/(?:account|account_history|chat_history|snap_history|friends|memories_history|user_profile|location_history|search_history)\.(?:json|html)$|(?:chat_media|memories)\/\d{4}-\d\d-\d\d_)/i],
+  ['TikTok', /^(.*?\/)?(?:user_data(?:_tiktok)?[^/]*\.json$|tiktok(?: data)?\/)/i],
+  ['Instagram', /^(.*?\/)?(?:your_instagram_activity|connections\/followers_and_following|followers_and_following)\//i],
+  ['Facebook', /^(.*?\/)?(?:your_facebook_activity|your_activity_across_facebook|friends_and_followers|comments_and_reactions)\//i],
+];
+const FILE_NAMES = [['Snapchat', /^mydata~/i], ['TikTok', /^tiktok/i], ['Instagram', /^instagram-/i], ['Facebook', /^facebook-/i]];
+
+function sniff(text, path) {
+  const base = path.split('/').pop();
+  if (/\.html$/i.test(base)) return /_a6-|uiBoxWhite/.test(text) ? (/facebook\.com/.test(text) && !/instagram\.com/.test(text) ? 'Facebook' : 'Instagram') : null;
+  if (/\.txt$/i.test(base)) return /^date: |chat history with /im.test(text) ? 'TikTok' : null;
+  if (/"(ItemFavoriteList|FavoriteVideoList|VideoList|FansList|ChatHistory)"/.test(text)) return 'TikTok';
+  if (/"(IsSender|Media Type|Saved Media|Friend Requests Sent|(Received|Sent) \w+ (Chat )?History)"/i.test(text)) return 'Snapchat';
+  if (/"(string_list_data|string_map_data|media_list_data|label_values|participants|creation_timestamp)"/.test(text)) return /facebook\.com/.test(text) && !/instagram\.com/.test(text) ? 'Facebook' : 'Instagram';
+  return null;
+}
+
+// sources: [{ name, files }], one per zip or picked folder. Several apps can sit in one folder.
+async function groupByApp(sources) {
+  const apps = new Map(), unsure = [];
+  const put = (app, f) => { if (!apps.has(app)) apps.set(app, []); apps.get(app).push(f); };
+  for (const { name, files } of sources) {
+    const roots = new Map();
+    for (const f of files) for (const [app, re] of SIGNS) {
+      const m = re.exec(f.path);
+      if (m) { if (!roots.has(m[1] || '')) roots.set(m[1] || '', app); break; }
+    }
+    const order = [...roots].sort((a, b) => b[0].length - a[0].length);
+    const named = FILE_NAMES.find(([, re]) => re.test(name))?.[0];
+    for (const f of files) {
+      let app = order.find(([root]) => f.path.startsWith(root))?.[1] || named;
+      if (!app && /\.(json|html|txt)$/i.test(f.path) && !/(^|\/)(__MACOSX|\._)/.test(f.path)) {
+        try { app = sniff(await f.text(), f.path); } catch { /* reported when it is read below */ }
+      }
+      if (app) put(app, f); else unsure.push(f);
+    }
+  }
+  // A zip with only media, or a stray file, belongs to the one app that is here.
+  if (unsure.length) { const only = apps.size === 1 ? [...apps.keys()][0] : 'Other app'; for (const f of unsure) put(only, f); }
+  return apps;
+}
+
+async function loadAll(sources, progress = () => {}) {
+  const records = [], apps = [];
+  let done = 0;
+  for (const [app, files] of await groupByApp(sources)) {
+    const { records: found, ...info } = await loadExport(files, () => progress(++done), app);
+    if (!found.length && !info.failed.length && !info.unknown) continue;
+    for (const r of found) records.push(r);
+    apps.push({ app, count: found.length, ...info });
+  }
+  records.sort((a, b) => (b.t || 0) - (a.t || 0));
+  return { records, apps };
+}
+
+// files: iterable or async iterable of { path, size, text(), blob() }, all from one app
+async function loadExport(files, progress = () => {}, app = 'Instagram') {
+  const records = [], threads = new Map(), media = new Map(), seen = new Set(), failed = [];
+  let html = 0, unknown = 0, duplicates = 0, me = null;
+  const meta = META.includes(app), DATA = meta ? /\.(json|html)$/i : /\.(json|html|txt)$/i;
+  const chat = (id, title, people = []) => {
+    if (!threads.has(id)) threads.set(id, { title, people, messages: [] });
+    return threads.get(id);
+  };
+  for await (const f of files) {
+    const isHtml = /\.html$/i.test(f.path);
+    if (!DATA.test(f.path) && !/(^|\/)(__MACOSX|\._)|\/$/.test(f.path)) { if (!media.has(f.path)) media.set(f.path, f); continue; }
+    if (!DATA.test(f.path) || /(^|\/)(__MACOSX|\._|(start_here|index)\.html$)/i.test(f.path)) continue;
+    if (seen.has(f.path)) { duplicates++; continue; }
+    seen.add(f.path);
+    if (!meta && isHtml) { html++; continue; } // the same data as the JSON, laid out for reading
+    try {
+      const text = await f.text();
+      if (!meta) {
+        const before = records.length, chats = threads.size;
+        const owner = readApp(app, /\.txt$/i.test(f.path) ? txtToJson(text, f.path) : JSON.parse(text), f.path, records, chat);
+        me ||= owner;
+        if (/\.txt$/i.test(f.path) && text.trim() && records.length === before && threads.size === chats) unknown++;
+        progress(seen.size);
+        continue;
+      }
+      const json = isHtml ? htmlToJson(text, f.path) : JSON.parse(text, (k, v) => typeof v === 'string' ? fixText(v) : v);
+      if (isHtml) { html++; if (!(json.messages || json).length) { unknown++; continue; } }
+      if (Array.isArray(json?.messages) && json.participants) {
+        const dir = f.path.replace(/[^/]*$/, '');
+        const th = chat(dir, json.title || 'Untitled chat', json.participants.map(p => p.name));
+        for (const m of json.messages) th.messages.push(m);
+      } else {
+        const cat = category(f.path);
+        for (const item of rowsOf(json)) {
+          const r = toRecord(item, cat);
+          if (r.t || r.who || r.text || r.media.length) records.push(r);
+        }
+      }
+    } catch { failed.push(f.path); }
+    progress(seen.size);
+  }
+  // You are the person in the most chats; a chat is named after the other person. On a tie, Instagram lists you last.
+  const tally = new Map();
+  for (const th of threads.values()) for (const p of new Set(th.people)) if (p !== th.title) tally.set(p, (tally.get(p) || 0) + 1);
+  if (!meta && !tally.has(me) && !tally.has('You')) me = null;
+  if (!me) for (const [p, n] of tally) if (me === null || n >= tally.get(me)) me = p;
+  // Snapchat names chat photos "2024-01-31_<media id>.jpg"
+  const byId = new Map();
+  if (app === 'Snapchat') for (const path of media.keys()) byId.set(path.split('/').pop().replace(/^\d{4}-\d\d-\d\d_/, '').replace(/\.\w+$/, ''), path);
+  const used = new Map();
+  for (const th of threads.values()) {
+    const n = (used.get(th.title) || 0) + 1; // separate chats can share a name, e.g. deleted accounts
+    used.set(th.title, n);
+    const who = n > 1 ? `${th.title} (${n})` : th.title;
+    for (const m of th.messages) {
+      const mine = m.mine ?? (!!me && m.sender_name === me), from = mine ? 'You' : m.sender_name || 'Unknown';
+      const own = (m.ids || []).map(id => byId.get(id)).filter(p => p && kindOf(p)).map(uri => ({ uri, kind: kindOf(uri) }));
+      records.push({ cat: 'Messages', t: toTime(m.timestamp_ms), who, from, text: `${from}: ${messageText(m)}`, mine, media: [...messageMedia(m), ...own] });
+    }
+  }
+  linkMedia(records, media);
+  for (const r of records) r.app = app;
+  records.sort((a, b) => (b.t || 0) - (a.t || 0));
+  return { records, me, html, unknown, failed, duplicates, files: seen.size };
+}
+
+function followCompare(records) {
+  const names = c => new Map(records.filter(r => r.cat === c && r.who).map(r => [r.who.toLowerCase(), r.who]));
+  const followers = names('Followers'), following = names('Following');
+  const minus = (a, b) => [...a].filter(([k]) => !b.has(k)).map(([, v]) => v).sort((x, y) => x.localeCompare(y));
+  return { followers: followers.size, following: following.size,
+    notBack: minus(following, followers), fans: minus(followers, following) };
+}
+
+// [{ label, year, month, values }] with empty months filled in; one value per group function.
+function byMonth(records, groups) {
+  const m = new Map();
+  let lo = Infinity, hi = -Infinity;
+  for (const r of records) {
+    if (!r.t) continue;
+    const g = groups.findIndex(fn => fn(r));
+    if (g < 0) continue;
+    const d = new Date(r.t), k = d.getFullYear() * 12 + d.getMonth();
+    if (!m.has(k)) m.set(k, groups.map(() => 0));
+    m.get(k)[g]++;
+    lo = Math.min(lo, k); hi = Math.max(hi, k);
+  }
+  const out = [];
+  for (let k = lo; k <= hi; k++) {
+    const year = Math.floor(k / 12), month = k % 12;
+    out.push({ year, month, label: new Date(year, month).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }), values: m.get(k) || groups.map(() => 0) });
+  }
+  return out;
+}
+
+// Every chat, kept apart per app, the people you texted most first.
+function chatList(records) {
+  const m = new Map();
+  for (const r of records) {
+    if (r.cat !== 'Messages') continue;
+    const key = `${r.app}/${r.who}`, c = m.get(key) || { app: r.app, who: r.who, sent: 0, received: 0, last: 0 };
+    if (r.mine) c.sent++; else c.received++;
+    c.last = Math.max(c.last, r.t || 0);
+    m.set(key, c);
+  }
+  return [...m.values()].sort((a, b) => b.sent - a.sent || b.received - a.received);
+}
+
+function topWho(records, n = 10) {
+  const m = new Map(); // [who, count, app]
+  for (const r of records) {
+    if (!r.who) continue;
+    const key = `${r.app}/${r.who}`;
+    if (!m.has(key)) m.set(key, [r.who, 0, r.app]);
+    m.get(key)[1]++;
+  }
+  return [...m.values()].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+</script>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString();
+let data = null;
+const CLEAR = { show: 'mine', cat: '', who: '', from: '', source: '' };
+const state = { app: '', tab: 'Overview', period: 'all', show: 'mine', cat: '', who: '', from: '', q: '', kind: '', source: '' };
+
+// Export text only ever reaches the page as plain text, never as HTML.
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in el && k !== 'style' ? el[k] = v : el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+function s(tag, attrs, ...kids) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+function tip(el, text) {
+  el.addEventListener('pointermove', e => {
+    const box = $('tip');
+    box.textContent = text;
+    box.hidden = false;
+    box.style.left = Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8) + 'px';
+    box.style.top = Math.max(8, e.clientY - box.offsetHeight - 10) + 'px';
+  });
+  el.addEventListener('pointerleave', () => $('tip').hidden = true);
+  return el;
+}
+
+const card = (title, ...kids) => h('section', { className: 'card' }, h('h2', {}, title), ...kids);
+const none = () => h('p', { className: 'muted' }, 'Nothing here for this selection.');
+function table(heads, rows) {
+  return h('table', {}, h('thead', {}, h('tr', {}, ...heads.map(x => h('th', { scope: 'col' }, x)))),
+    h('tbody', {}, ...rows.map(r => h('tr', {}, ...r.map(c => h('td', {}, c instanceof Node ? c : String(c)))))));
+}
+const asTable = (heads, rows) => h('details', {}, h('summary', {}, 'Show as table'), h('div', {}, table(heads, rows)));
+
+function monthChart(title, records, series) {
+  const months = byMonth(records, series.map(x => x.test));
+  if (!months.length) return card(title, none());
+  const W = Math.max(300, Math.min(1000, innerWidth - 80)), H = 200, L = 44, step = (W - L) / months.length, bw = Math.min(24, Math.max(1, step - 2));
+  const max = Math.max(...months.map(m => m.values.reduce((a, b) => a + b)));
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H + 24}`, role: 'img', 'aria-label': `${title}, by month. Values are in the table below.` });
+  for (const v of new Set([0, Math.round(max / 2), max])) {
+    const y = H - v / max * (H - 12);
+    svg.append(s('line', { x1: L, x2: W, y1: y, y2: y, stroke: 'var(--line)' }),
+      s('text', { x: L - 8, y: y + 4, 'text-anchor': 'end' }, fmt(v)));
+  }
+  const every = Math.ceil(70 / step);
+  months.forEach((m, i) => {
+    const x = L + i * step, g = s('g', { class: 'col' });
+    let y = H;
+    m.values.forEach((v, j) => {
+      if (!v) return;
+      const full = v / max * (H - 12), top = m.values.slice(j + 1).every(n => !n);
+      const bh = Math.max(1, full - (top ? 0 : 2)), r = top ? Math.min(4, bw / 2, bh) : 0, bx = x + (step - bw) / 2;
+      y -= full;
+      const base = y + full;
+      g.append(s('path', { class: 'bar', fill: series[j].color,
+        d: `M${bx} ${base}V${base - bh + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${base}Z` }));
+    });
+    g.append(s('rect', { x, y: 0, width: step, height: H, fill: 'transparent' }));
+    tip(g, m.label + '\n' + m.values.map((v, j) => `${fmt(v)} ${series[j].name}`).join('\n'));
+    svg.append(g);
+    if (i % every === 0 && x < W - 50) svg.append(s('text', { x, y: H + 18 }, m.label));
+  });
+  const legend = series.length > 1 ? [h('div', { className: 'legend' }, ...series.map(x =>
+    h('span', {}, h('i', { style: `background:${x.color}` }), x.name)))] : [];
+  return card(title, ...legend, svg, asTable(['Month', ...series.map(x => x.name)], months.map(m => [m.label, ...m.values.map(fmt)])));
+}
+
+function heatmap(records) {
+  const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const r of records) if (r.t) { const d = new Date(r.t); grid[d.getDay()][d.getHours()]++; }
+  const max = Math.max(...grid.flat());
+  const title = 'When it happens';
+  if (!max) return card(title, none());
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const box = h('div', { className: 'heat', role: 'img', 'aria-label': 'Activity by weekday and hour. Values are in the table below.' });
+  grid.forEach((row, d) => {
+    box.append(h('span', {}, days[d]));
+    row.forEach((v, hr) => box.append(tip(h('i', { style: `background:color-mix(in oklab, var(--s1) ${v ? 12 + 88 * v / max : 0}%, var(--empty))` }), `${days[d]} ${hr}:00\n${fmt(v)}`)));
+  });
+  box.append(h('span'));
+  for (let hr = 0; hr < 24; hr++) box.append(h('span', {}, hr % 3 ? '' : String(hr)));
+  return card(title, h('p', { className: 'muted' }, `Your computer’s time zone. The strongest blue is ${fmt(max)} in one hour slot.`),
+    h('div', { className: 'scroll' }, box),
+    asTable(['Hour', ...days], Array.from({ length: 24 }, (_, hr) => [`${hr}:00`, ...grid.map(r => fmt(r[hr]))])));
+}
+
+function ranked(title, records, cat) {
+  const top = topWho(records);
+  if (!top.length) return card(title, none());
+  return card(title, ...top.map(([who, n, app]) => h('button', { className: 'rank', title: `Browse ${who}`, onclick: () => go('Browse', { app, who, cat, from: '', q: '' }) },
+    h('span', {}, tagged(who, app)), h('span', {}, h('i', { style: `width:${n / top[0][1] * 100}%` })), h('span', {}, fmt(n)))));
+}
+
+// Names the app only while several are shown together.
+const tagged = (who, app) => !state.app && data.apps.length > 1 ? `${who} (${app})` : who;
+
+function everyone(records) {
+  const chats = chatList(records);
+  if (!chats.length) return card('Everyone in your messages', none());
+  const read = (c, from) => () => go('Browse', { app: c.app, who: c.who, cat: 'Messages', from, q: '' });
+  const rows = chats.map(c => h('tr', {},
+    h('td', { style: 'white-space:normal' }, h('button', { className: 'link', onclick: read(c, '') }, tagged(c.who, c.app))),
+    h('td', {}, c.sent ? h('button', { className: 'link', 'aria-label': `Read the ${c.sent} messages you sent in ${c.who}`, onclick: read(c, 'You') }, fmt(c.sent)) : '0'),
+    h('td', {}, fmt(c.received)), h('td', {}, c.last ? new Date(c.last).toLocaleDateString([], { dateStyle: 'medium' }) : 'No date')));
+  const find = h('input', { type: 'search', placeholder: 'Find a person or chat', 'aria-label': 'Find a person or chat', autocomplete: 'off',
+    oninput: () => rows.forEach((tr, i) => tr.hidden = !chats[i].who.toLowerCase().includes(find.value.toLowerCase())) });
+  const t = table(['Person or chat', 'You sent', 'They sent', 'Last message'], []);
+  t.tBodies[0].append(...rows);
+  return card(`Everyone in your messages (${fmt(chats.length)})`,
+    h('p', { className: 'muted' }, 'Click a name to read the whole chat, or the number under “You sent” for only your messages.'), find, h('div', { className: 'scroll' }, t));
+}
+
+function select(label, value, options, onchange) {
+  const el = h('select', { onchange: () => onchange(el.value) }, ...options.map(([v, t]) => h('option', { value: v }, t)));
+  el.value = value;
+  return h('label', { className: 'row' }, h('span', { className: 'muted' }, label), el);
+}
+const inApp = () => state.app ? data.records.filter(r => r.app === state.app) : data.records;
+const catsHere = () => [...new Set(inApp().map(r => r.cat))].sort();
+function inPeriod() {
+  const rs = inApp();
+  if (state.period === 'all') return rs;
+  if (state.period === '12m') { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return rs.filter(r => r.t >= +d); }
+  return rs.filter(r => r.t && new Date(r.t).getFullYear() === +state.period);
+}
+const periodSelect = () => select('Period', state.period, [['all', 'All time'], ['12m', 'Last 12 months'], ...data.years.map(y => [String(y), String(y)])],
+  v => { state.period = v; render(); });
+const tiles = list => h('div', { className: 'tiles' }, ...list.map(([label, n]) => h('div', {}, h('b', {}, fmt(n)), h('span', { className: 'muted' }, label))));
+
+function byApp(rs) {
+  return card('By platform', h('div', { className: 'scroll' }, table(['Platform', 'Entries', 'Your activity', 'Messages', 'First', 'Last'], data.apps.map(({ app }) => {
+    const own = rs.filter(r => r.app === app), dated = own.filter(r => r.t), day = r => r ? new Date(r.t).toLocaleDateString([], { dateStyle: 'medium' }) : 'No date';
+    return [h('button', { className: 'link', onclick: () => go('Overview', { ...CLEAR, app }) }, app), fmt(own.length), fmt(own.filter(r => r.mine).length),
+      fmt(own.filter(r => r.cat === 'Messages').length), day(dated.at(-1)), day(dated[0])]; // newest first
+  }))));
+}
+
+const views = {
+  Overview() {
+    const rs = inPeriod(), n = f => rs.filter(f).length;
+    const shown = rs.filter(r => state.show === 'mine' ? r.mine : r.cat === state.show);
+    const name = state.show === 'mine' ? 'Your activity' : state.show;
+    return [
+      h('div', { className: 'row' }, periodSelect(), select('Charts show', state.show,
+        [['mine', 'Your activity'], ...catsHere().map(c => [c, c])], v => { state.show = v; render(); })),
+      tiles([['Messages sent', n(r => r.cat === 'Messages' && r.mine)], ['Messages received', n(r => r.cat === 'Messages' && !r.mine)],
+        ['Likes', n(r => r.cat === 'Likes')], ['Comments', n(r => r.cat === 'Comments')], ['Posts, stories, reels', n(r => PUBLISHED.includes(r.cat))],
+        ...[['Snaps', 'Snaps'], ['Watched videos', 'Videos watched'], ['Memories', 'Memories']].map(([c, label]) => [label, n(r => r.cat === c)]).filter(x => x[1])]),
+      ...(!state.app && data.apps.length > 1 ? [byApp(rs)] : []),
+      monthChart(`${name} per month`, shown, [{ name: 'entries', color: 'var(--s1)', test: () => true }]),
+      h('div', { className: 'two' }, heatmap(shown), ranked(`Top accounts: ${name.toLowerCase()}`, shown, state.show === 'mine' ? '' : state.show)),
+      ...(state.show === 'mine' ? [h('p', { className: 'muted', style: 'margin-top:12px' }, 'Your activity means messages and snaps you sent, likes, comments, saves, shares, searches, memories, posts, stories and reels. Videos you only watched are separate: pick them under “Charts show”.')] : []),
+    ];
+  },
+  Followers() {
+    const found = data.apps.filter(a => !state.app || a.app === state.app)
+      .map(({ app }) => ({ app, rs: data.records.filter(r => r.app === app) })).map(x => ({ ...x, c: followCompare(x.rs) })).filter(x => x.c.followers && x.c.following);
+    if (!found.length) return [h('p', {}, 'There is no followers list together with a following list here, so they cannot be compared. Snapchat has friends instead: see Browse.')];
+    const list = (title, names) => card(`${title} (${fmt(names.length)})`, h('ul', { className: 'names', tabIndex: 0, 'aria-label': title }, ...names.map(x => h('li', {}, x))));
+    return [
+      h('p', { className: 'muted' }, 'As of the day you exported. If you exported less than “All time”, older follows are missing and these lists will be wrong.'),
+      ...found.flatMap(({ app, rs, c }) => [
+        h('h2', { style: 'margin-top:24px' }, app),
+        tiles([['Followers', c.followers], ['Following', c.following]]),
+        h('div', { className: 'two' }, list('Don’t follow you back', c.notBack), list('You don’t follow back', c.fans)),
+        monthChart('When your current followers followed you', rs.filter(r => r.cat === 'Followers'), [{ name: 'followers', color: 'var(--s1)', test: () => true }]),
+      ]),
+    ];
+  },
+  Messages() {
+    const rs = inPeriod().filter(r => r.cat === 'Messages');
+    return [
+      h('div', { className: 'row' }, periodSelect(), h('span', { className: 'muted' }, rs.length ? data.apps.filter(a => a.me && (!state.app || a.app === state.app)).map(a => `You are “${a.me}” on ${a.app}`).join(', ') : 'No chats here')),
+      monthChart('Messages per month', rs, [{ name: 'sent', color: 'var(--s1)', test: r => r.mine }, { name: 'received', color: 'var(--s2)', test: r => !r.mine }]),
+      everyone(rs),
+    ];
+  },
+  Media() {
+    const all = inPeriod().flatMap(r => (r.media || []).map(m => ({ ...m, t: r.t, cat: r.cat, who: r.who, from: r.from })));
+    const missing = all.filter(m => !m.file).length;
+    const scoped = all.filter(m => m.file && (!state.source || m.cat === state.source)), n = k => scoped.filter(m => m.kind === k).length;
+    const items = scoped.filter(m => !state.kind || m.kind === state.kind);
+    const sources = [...new Set(inApp().filter(r => r.media?.length).map(r => r.cat))].sort();
+    const grid = h('div', { className: 'grid' }), more = h('button', { style: 'margin-top:14px', onclick: () => add() }, 'Show more');
+    let shown = 0;
+    const add = () => {
+      grid.append(...items.slice(shown, shown + 60).map(m => h('figure', {}, mediaBox(m),
+        h('figcaption', {}, [m.t ? new Date(m.t).toLocaleDateString([], { dateStyle: 'medium' }) : 'No date', m.cat, m.who, m.from && m.from !== m.who && `sent by ${m.from === 'You' ? 'you' : m.from}`].filter(Boolean).join(' · ')))));
+      shown += 60;
+      more.hidden = shown >= items.length;
+    };
+    add();
+    return [
+      h('div', { className: 'row' }, periodSelect(),
+        select('Kind', state.kind, [['', 'All media'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Voice and audio']], v => { state.kind = v; render(); }),
+        select('From', state.source, [['', 'Everywhere'], ...sources.map(c => [c, c])], v => { state.source = v; render(); })),
+      tiles([['Photos', n('image')], ['Videos', n('video')], ['Voice and audio', n('audio')], ['MB in total', Math.round(scoped.reduce((a, m) => a + (m.file.size || 0), 0) / 1e6)]]),
+      ...(missing ? [h('p', { className: 'muted', style: 'margin-top:12px' }, `${fmt(missing)} more are mentioned but their files are not in what you opened. If the app gave you several zips, add the others too.`)] : []),
+      monthChart('Media per month', items, [['image', 'photos', '--s1'], ['video', 'videos', '--s2'], ['audio', 'voice and audio', '--s3']]
+        .filter(([k]) => !state.kind || k === state.kind).map(([k, name, c]) => ({ name, color: `var(${c})`, test: m => m.kind === k }))),
+      ranked('Chats and accounts with the most media', items, ''),
+      card(`Gallery (${fmt(items.length)})`, ...(items.length ? [grid, more] : [none()])),
+    ];
+  },
+  Browse() {
+    const out = h('div', { className: 'card scroll' });
+    let limit = 200;
+    const show = () => {
+      const q = state.q.toLowerCase();
+      const hits = inPeriod().filter(r => (!state.cat || r.cat === state.cat) && (!state.who || r.who === state.who) && (!state.from || r.from === state.from)
+        && (!q || r.text.toLowerCase().includes(q) || r.who.toLowerCase().includes(q)));
+      clearMedia();
+      out.replaceChildren(h('p', { className: 'muted', role: 'status' }, `Entries found: ${fmt(hits.length)}, newest first`),
+        table(['Date', 'Type', 'Account or chat', 'Details'], hits.slice(0, limit).map(r => [r.t ? new Date(r.t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'No date', r.cat, tagged(r.who, r.app).trim(), r.media?.length ? h('div', {}, r.text, h('div', {}, ...r.media.map(mediaBox))) : r.text])),
+        ...(hits.length > limit ? [h('button', { style: 'margin-top:12px', onclick: () => { limit += 200; show(); } }, 'Show 200 more'), ' ',
+          h('button', { onclick: () => { limit = Infinity; show(); } }, `Show all ${fmt(hits.length)}`)] : []));
+    };
+    const search = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off', value: state.q, oninput: () => { state.q = search.value; limit = 200; show(); } });
+    const senders = new Map(state.from ? [[state.from, 0]] : []);
+    if (state.cat === 'Messages') for (const r of inPeriod()) if (r.from && (!state.who || r.who === state.who)) senders.set(r.from, (senders.get(r.from) || 0) + 1);
+    show();
+    return [h('div', { className: 'row' }, periodSelect(),
+      select('Type', state.cat, [['', 'Everything'], ...catsHere().map(c => [c, c])], v => { state.cat = v; state.from = ''; render(); }),
+      ...(state.cat === 'Messages' ? [select('Sent by', state.from, [['', 'Everyone'], ...[...senders].sort((a, b) => (b[0] === 'You') - (a[0] === 'You') || a[0].localeCompare(b[0]))
+        .map(([p, n]) => [p, `${p} (${fmt(n)})`])], v => { state.from = v; render(); })] : []), search,
+      ...(state.who ? [h('button', { onclick: () => go('Browse', { who: '' }) }, `Only chat: ${state.who} ✕`)] : [])), out];
+  },
+};
+
+// Media loads only when scrolled near, straight from the export on this computer.
+const NOUN = { image: 'Photo', video: 'Video', audio: 'Voice message' };
+let urls = [];
+const waiting = new WeakMap();
+const watcher = new IntersectionObserver(list => {
+  for (const e of list) if (e.isIntersecting) { watcher.unobserve(e.target); showMedia(e.target, waiting.get(e.target)); }
+}, { rootMargin: '300px' });
+function clearMedia() { watcher.disconnect(); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
+function mediaBox(m) {
+  const box = h('span', { className: 'media' }, m.file ? 'Loading…' : `${NOUN[m.kind]} (file is not in this export)`);
+  if (m.file) { waiting.set(box, m); watcher.observe(box); }
+  return box;
+}
+async function showMedia(box, m) {
+  const name = m.uri.split('/').pop();
+  try {
+    const raw = await m.file.blob();
+    if (!box.isConnected) return;
+    const ext = name.split('.').pop().toLowerCase();
+    const type = `${m.kind}/${{ jpg: 'jpeg', mov: 'mp4', m4v: 'mp4', m4a: 'mp4', mp3: 'mpeg', opus: 'ogg' }[ext] || ext}`;
+    const url = URL.createObjectURL(raw.slice(0, raw.size, type));
+    urls.push(url);
+    const el = m.kind === 'image' ? h('img', { alt: NOUN.image }) : h(m.kind, { controls: true, preload: 'metadata' });
+    el.onerror = () => box.replaceChildren(`This browser cannot show ${name}. It is still in your export.`);
+    el.src = url;
+    box.replaceChildren(m.kind !== 'image' ? el : h('button', { className: 'zoom', 'aria-label': 'Enlarge photo', onclick: () => {
+      $('big').replaceChildren(h('img', { src: url, alt: NOUN.image }));
+      $('big').showModal();
+    } }, el));
+  } catch { box.textContent = `Could not read ${name}`; }
+}
+function go(tab, extra = {}) { Object.assign(state, extra, { tab }); render(); scrollTo(0, 0); }
+function render() {
+  $('tip').hidden = true;
+  clearMedia();
+  $('nav').replaceChildren(...Object.keys(views).map(t => {
+    const b = h('button', { onclick: () => go(t) }, t);
+    if (t === state.tab) b.setAttribute('aria-current', 'page');
+    return b;
+  }), h('button', { onclick: () => { $('start').hidden = !$('start').hidden; scrollTo(0, 0); } }, '+ Add export'), h('button', { onclick: () => location.reload() }, 'Clear everything'));
+  const pick = data.apps.length > 1 ? [h('div', { style: 'margin-bottom:14px' }, select('Platform', state.app, [['', 'All platforms'], ...data.apps.map(a => [a.app, a.app])], v => { Object.assign(state, CLEAR, { app: v }); render(); }))] : [];
+  $('view').replaceChildren(...pick, ...(data.note ? [h('p', { role: 'alert' }, data.note)] : []), ...views[state.tab]());
+}
+
+// Everything opened so far, so an export added later is read together with the rest. Lives only in this tab's memory.
+let sources = [], loose = 0, busy = false;
+async function toSources(files) {
+  const out = [], plain = [];
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) {
+      const inside = [];
+      for await (const x of readZip(f)) inside.push(x);
+      out.push({ name: f.name, files: inside });
+    } else plain.push({ path: f.webkitRelativePath || `${loose++}/${f.name}`, size: f.size, text: () => f.text(), blob: async () => f }); // numbered, since every chat is called message_1
+  }
+  if (plain.length) out.push({ name: plain[0].path.split('/')[0], files: plain });
+  return out;
+}
+
+function noteFor(a) {
+  const undated = data.records.filter(r => r.app === a.app && !r.t).length, meta = META.includes(a.app);
+  const parts = [meta && a.html && 'this is an HTML export, so times are shown as written and may not be in your time zone.',
+    meta && a.html && undated > a.count / 2 && 'Most dates could not be read, so charts are incomplete. Set the app to English or choose JSON, then export again.',
+    !meta && a.html && !a.count && `only web pages were found. Export again and choose JSON${a.app === 'Snapchat' ? ' (“Export JSON files”)' : ''}.`,
+    a.unknown && `${a.unknown} file(s) had no entries this page recognises.`,
+    a.failed.length && `${a.failed.length} file(s) could not be read, so some data is missing: ${a.failed.slice(0, 3).join(', ')}.`,
+    a.duplicates && `${a.duplicates} file(s) appeared twice; only the first copy was used.`].filter(Boolean);
+  return parts.length ? `${a.app}: ${parts.join(' ')}` : '';
+}
+
+async function open(files) {
+  if (busy) return;
+  busy = true;
+  const say = t => $('status').textContent = t;
+  say('Reading…');
+  try {
+    const all = [...sources, ...await toSources(files)];
+    const d = await loadAll(all, n => { if (n % 20 === 0) say(`Reading… ${fmt(n)} files`); });
+    if (!d.records.length) {
+      say(d.apps.some(a => a.html) ? 'Only web pages this page cannot read were found. Request the export again and choose JSON.' : 'No data found in there. Pick the zip exactly as the app gave it to you.');
+      return;
+    }
+    const added = d.records.length - (data?.records.length || 0);
+    sources = all;
+    d.years = [...new Set(d.records.filter(r => r.t).map(r => new Date(r.t).getFullYear()))].sort((a, b) => b - a);
+    data = d;
+    d.note = d.apps.map(noteFor).filter(Boolean).join(' ');
+    say(added ? `Recognised: ${d.apps.map(a => `${a.app} (${fmt(a.count)} entries)`).join(', ')}` : 'Nothing new was found in that file.');
+    Object.assign(state, CLEAR, { app: '', q: '' });
+    $('start').hidden = true;
+    $('app').hidden = false;
+    render();
+  } catch (e) { say(`Could not read that: ${e.message}. If the download was interrupted, download it again.`); }
+  finally { busy = false; }
+}
+
+// Leaving the page wipes it too: browsers can otherwise keep a page in memory for the Back button.
+addEventListener('pagehide', () => { clearMedia(); data = null; sources = []; document.body.replaceChildren(); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+$('big').onclick = () => $('big').close();
+$('pickZip').onclick = () => $('zip').click();
+$('pickDir').onclick = () => $('dir').click();
+for (const id of ['zip', 'dir']) $(id).onchange = e => {
+  const files = [...e.target.files];
+  e.target.value = ''; // so the same file can be picked again
+  if (files.length) open(files);
+};
+// Whole window, so a missed drop does not navigate away to the file.
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', () => $('drop').classList.remove('over'));
+addEventListener('drop', e => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  const picked = [...e.dataTransfer.files].filter(f => /\.(zip|html|json|txt)$/i.test(f.name));
+  if (picked.length) open(picked);
+  else $('status').textContent = 'Drop a .zip, .json, .html or .txt file, or use “Choose unzipped folder”.';
+});
+</script>
+</body>
+</html>

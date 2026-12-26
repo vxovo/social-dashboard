@@ -1,0 +1,33 @@
+name: Bug report
+description: Something is missing, mislabelled or broken
+body:
+  - type: markdown
+    attributes:
+      value: Please do not attach your export or paste real messages. They are private, and issues are public.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app is the export from?
+      options: [Instagram, Snapchat, TikTok, Facebook, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Export format
+      options: [JSON, HTML, TXT, Not sure]
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: File name and layout, if you know it
+      description: Field names help most. Replace every value with something made up.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version

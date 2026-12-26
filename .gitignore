@@ -1,0 +1,19 @@
+# Personal data exports: never commit these
+*.zip
+*.json
+*.txt
+*.html
+!/index.html
+json/
+html/
+chat_media/
+memories/
+media/
+messages/
+connections/
+your_instagram_activity/
+your_facebook_activity/
+
+# Local tool settings
+.*/
+!.github/
